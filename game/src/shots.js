@@ -17,7 +17,7 @@ DG.Shots = (function () {
   }
 
   function gapFor(i) {
-    return [0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4][i] || 0;
+    return [0, 0.3, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4][i] || 0;
   }
 
   function setFields(G, order) {
@@ -172,7 +172,7 @@ DG.Shots = (function () {
 
     setFields(G, ['you', 'voss', 'onoda', 'quill', 'rina', 'sable', 'marlow', 'ikeda']);
     you.rank = 1; you.gap = 0; you.lap = 3; you.lastLap = 41.08; you.bestLap = 38.61; you.boostT = 0.7;
-    voss.lap = 3; voss.gap = 0.1;
+    voss.lap = 3; voss.gap = 0.3;
 
     G.raceTime = 151.32;
     G.camera.x = 1602;

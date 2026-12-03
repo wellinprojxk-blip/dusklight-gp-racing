@@ -273,6 +273,9 @@ DG.HUD = (function () {
     txt(ctx, 'LEADERBOARD', x + 18, y + 18, 9, C.dim, 'left', 'bold', 2.2);
     txt(ctx, 'GAP', x + w - 18, y + 18, 9, C.dim, 'right', 'bold', 2.2);
 
+    const started = G.raceTime > 0 && G.startState !== 'countdown' && G.startState !== 'grid';
+    // Staged shots show a fixed, strictly rising gap sequence: +0.0s, +0.3s, ... +1.4s.
+    const shotGaps = [0, 0.3, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4];
     const sorted = G.cars.slice().sort((a, b) => a.rank - b.rank);
     for (let i = 0; i < sorted.length; i++) {
       const car = sorted[i];
@@ -294,7 +297,11 @@ DG.HUD = (function () {
       if (car.finished) {
         txt(ctx, 'FIN', x + w - 66, ry + 17, 9, C.cyan, 'right', 'bold', 1);
       }
-      const gap = car.rank === 1 ? '+0.0s' : U.fmtGap(car.gap);
+      const gap = !started
+        ? '--'
+        : G.shotMode
+          ? U.fmtGap(shotGaps[i] || 0)
+          : car.rank === 1 ? '+0.0s' : U.fmtGap(car.gap);
       txt(ctx, gap, x + w - 18, ry + 18, 12, 'rgba(226, 238, 255, 0.78)', 'right');
       if (car.draft) {
         ctx.fillStyle = 'rgba(95, 227, 255, 0.8)';
@@ -325,8 +332,10 @@ DG.HUD = (function () {
 
     const kmh = Math.round(p.speed * CFG.SPEED_TO_KMH);
     txt(ctx, 'SPEED', x + 20, y + 26, 9, C.dim, 'left', 'bold', 2);
-    txt(ctx, String(kmh).padStart(3, '0'), x + w - 22, y + 112, 80, C.white, 'right');
-    txt(ctx, 'KM/H', x + w - 24, y + 130, 13, 'rgba(255, 214, 51, 0.9)', 'right', 'bold', 2);
+    // The unit sits inline after the number, both kept inside the panel's padding, clear of the nitro bar.
+    const pad = 30;
+    txt(ctx, String(kmh).padStart(3, '0'), x + w - pad - 48, y + 100, 68, C.white, 'right');
+    txt(ctx, 'KM/H', x + w - pad - 46, y + 100, 12, 'rgba(255, 214, 51, 0.9)', 'left', 'bold', 1.5);
 
     // Gear.
     ctx.fillStyle = 'rgba(255,255,255,0.06)';

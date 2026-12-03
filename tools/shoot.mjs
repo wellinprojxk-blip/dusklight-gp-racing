@@ -8,11 +8,12 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const outDir = path.join(ROOT, 'screenshots');
 mkdirSync(outDir, { recursive: true });
 
+// The first screenshot by name is the cover, so the race shot is numbered first.
 const shots = [
-  ['race', 'race'],
-  ['start', 'start'],
-  ['finish', 'finish'],
-  ['night', 'night']
+  ['1-race', 'race'],
+  ['2-start', 'start'],
+  ['3-finish', 'finish'],
+  ['4-night', 'night']
 ];
 
 const browser = await chromium.launch({

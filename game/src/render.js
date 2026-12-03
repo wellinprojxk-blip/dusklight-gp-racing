@@ -566,10 +566,11 @@ DG.Render = (function () {
   }
 
   function drawBillboards(c) {
-    neonBillboard(c, 3282, 978, 232, 78, 'THE HOOK', 'TURN 03  •  180', '#ff4fa3');
-    neonBillboard(c, 1832, 1288, 250, 74, 'DUSKLIGHT', 'COAST  •  GP  •  3 LAPS', '#ffcf3f');
-    neonBillboard(c, 2880, 892, 190, 66, 'MARINA', 'BRIDGE 04', '#5fe3ff');
-    neonBillboard(c, 1120, 1700, 200, 58, 'SEASIDE', 'SECTOR 01', '#b6ff6a', -0.03);
+    // Placed to stay clear of the HUD panels the screenshots show over them.
+    neonBillboard(c, 3282, 1180, 232, 78, 'THE HOOK', 'TURN 03  •  180', '#ff4fa3');
+    neonBillboard(c, 1500, 1400, 250, 74, 'DUSKLIGHT', 'COAST  •  GP  •  3 LAPS', '#ffcf3f');
+    neonBillboard(c, 2880, 1150, 190, 66, 'MARINA', 'BRIDGE 04', '#5fe3ff');
+    neonBillboard(c, 1420, 1700, 200, 58, 'SEASIDE', 'SECTOR 01', '#b6ff6a', -0.03);
   }
 
   function drawGrandstand(c) {
@@ -788,15 +789,15 @@ DG.Render = (function () {
   function drawSectorBoards(c) {
     const TW = CFG.TRACK_WIDTH;
     const spots = [
-      { s: 250, lat: -TW / 2 - 66, color: '#ffb347' },
-      { s: T.sectors[1].start + 40, lat: -TW / 2 - 64, color: '#5fe3ff' },
-      { s: T.hook.s0 + 40, lat: -TW / 2 - 76, color: '#ff4fa3' },
-      { s: T.sectors[3].start + 30, lat: TW / 2 + 70, color: '#b6ff6a' }
+      { s: 250, lat: -TW / 2 - 66, dx: -100, color: '#ffb347' },
+      { s: T.sectors[1].start + 40, lat: -TW / 2 - 64, dx: -25, color: '#5fe3ff' },
+      { s: T.hook.s0 + 40, lat: -TW / 2 - 76, dy: -105, color: '#ff4fa3' },
+      { s: T.sectors[3].start + 30, lat: TW / 2 + 70, dx: -140, color: '#b6ff6a' }
     ];
     for (const spot of spots) {
       const pose = T.poseAt(spot.s);
-      const x = pose.x + pose.nx * spot.lat;
-      const y = pose.y + pose.ny * spot.lat;
+      const x = pose.x + pose.nx * spot.lat + (spot.dx || 0);
+      const y = pose.y + pose.ny * spot.lat + (spot.dy || 0);
       const label = T.sectorAt(spot.s).label;
       board(c, x, y, 172, 48, label, '', spot.color);
       glows.push({ x, y, r: 90, color: spot.color, a: 0.22 });
@@ -1002,9 +1003,12 @@ DG.Render = (function () {
   }
 
   function drawCars(ctx, G) {
+    // The player is drawn last so no other car can cover its body or its "YOU #7" plate.
+    const player = G.player;
     for (const car of G.cars) {
-      drawCar(ctx, car, G);
+      if (car !== player) drawCar(ctx, car, G);
     }
+    if (player) drawCar(ctx, player, G);
   }
 
   function bodyShape(ctx, style, hl, hw) {
@@ -1212,6 +1216,15 @@ DG.Render = (function () {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      // Glow outline: a soft halo ring so the player reads at a glance in every shot.
+      ctx.shadowColor = '#ffd633';
+      ctx.shadowBlur = 20;
+      ctx.strokeStyle = 'rgba(255, 214, 51, 0.8)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(car.x, car.y, 46, 30, car.angle, 0, 7);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
       // Selection ring.
       ctx.strokeStyle = 'rgba(255, 214, 51, 0.55)';
       ctx.lineWidth = 2.5;
