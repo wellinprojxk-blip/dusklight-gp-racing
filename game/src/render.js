@@ -994,6 +994,8 @@ DG.Render = (function () {
     ctx.setTransform(z, 0, 0, z, W / 2 - cam.x * z, H / 2 - cam.y * z);
     if (world) ctx.drawImage(world, CFG.WORLD.x0, CFG.WORLD.y0);
     drawWet(ctx, G);
+    if (!G.shotMode) for (const car of G.cars) updateSkids(car);
+    drawSkidTrails(ctx, G);
     drawCars(ctx, G);
     drawTunnelRoof(ctx, G);
     ctx.restore();
@@ -1012,6 +1014,7 @@ DG.Render = (function () {
     ctx.globalCompositeOperation = 'lighter';
     drawLampPools(ctx, G, night);
     drawSignGlows(ctx, night, G);
+    drawWetReflections(ctx, G);
     drawHeadlights(ctx, G);
     ctx.globalCompositeOperation = 'source-over';
     drawSpray(ctx, G);
@@ -1072,12 +1075,17 @@ DG.Render = (function () {
   }
 
   function drawCars(ctx, G) {
-    // The player is drawn last so no other car can cover its body or its "YOU #7" plate.
+    // Bodies first, then every name plate on its own pass: a plate can never
+    // be covered by another car's body. The player is always drawn last.
     const player = G.player;
     for (const car of G.cars) {
       if (car !== player) drawCar(ctx, car, G);
     }
     if (player) drawCar(ctx, player, G);
+    for (const car of G.cars) {
+      if (car !== player) drawPlate(ctx, car, G);
+    }
+    if (player) drawPlate(ctx, player, G);
   }
 
   function bodyShape(ctx, style, hl, hw) {
@@ -1125,8 +1133,204 @@ DG.Render = (function () {
     ctx.closePath();
   }
 
+  // Records the rear axle path while a car is sliding, so skid marks persist
+  // behind it. Purely visual: no physics state is touched.
+  function updateSkids(car) {
+    if (!car.skid) car.skid = [];
+    const sliding = car.slip > 0.18 || (car.speed > 90 && Math.abs(car.latV) > 34);
+    if (sliding) {
+      const bx = car.x - Math.cos(car.angle) * 30;
+      const by = car.y - Math.sin(car.angle) * 30;
+      car.skid.push({ x: bx, y: by, nx: -Math.sin(car.angle), ny: Math.cos(car.angle) });
+      if (car.skid.length > 30) car.skid.shift();
+    } else if (car.skid.length) {
+      car.skid.shift();
+    }
+  }
+
+  function drawSkidTrails(ctx, G) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const car of G.cars) {
+      const sk = car.skid;
+      if (!sk || sk.length < 3) continue;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        for (let i = 0; i < sk.length; i++) {
+          const p = sk[i];
+          const x = p.x + p.nx * side * 11;
+          const y = p.y + p.ny * side * 11;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        // Wet rim first: the sheen edge is what makes a dark skid read on
+        // dark asphalt.
+        ctx.strokeStyle = 'rgba(196, 220, 250, 0.2)';
+        ctx.lineWidth = 16;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.72)';
+        ctx.lineWidth = 11;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // One distinct body feature per car, so the field reads by silhouette and
+  // not just by colour. All cars keep the same size class.
+  function drawBodyFeature(ctx, car, hl, hw) {
+    ctx.save();
+    const trim = car.trim;
+    const accent = car.accent;
+    if (car.id === 'voss') {
+      // Long needle nose.
+      ctx.fillStyle = shade(car.color, 1.06);
+      ctx.beginPath();
+      ctx.moveTo(hl * 0.9, -hw * 0.38);
+      ctx.quadraticCurveTo(hl * 1.34, -hw * 0.17, hl * 1.54, 0);
+      ctx.quadraticCurveTo(hl * 1.34, hw * 0.17, hl * 0.9, hw * 0.38);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = trim;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = 0.75;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(hl * 0.96, 0);
+      ctx.lineTo(hl * 1.48, 0);
+      ctx.stroke();
+    } else if (car.id === 'onoda') {
+      // Very wide rear wing with endplates and stays.
+      ctx.fillStyle = trim;
+      ctx.fillRect(-hl - 14, -hw * 1.36, 14, hw * 2.72);
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(-hl - 12, -hw * 1.32, 4, hw * 2.64);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#0b0b12';
+      ctx.fillRect(-hl - 14, -hw * 1.36, 14, 6);
+      ctx.fillRect(-hl - 14, hw * 1.36 - 6, 14, 6);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-hl - 14, -hw * 1.3);
+      ctx.lineTo(-hl * 0.62, -hw * 0.84);
+      ctx.moveTo(-hl - 14, hw * 1.3);
+      ctx.lineTo(-hl * 0.62, hw * 0.84);
+      ctx.stroke();
+    } else if (car.id === 'quill') {
+      // Compact body: a rounder roof bubble on a short deck.
+      ctx.fillStyle = shade(car.color, 1.24);
+      ctx.beginPath();
+      ctx.ellipse(-hl * 0.12, 0, hl * 0.36, hw * 0.64, 0, 0, 7);
+      ctx.fill();
+      ctx.strokeStyle = trim;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = 0.55;
+      ctx.fillRect(-hl * 0.42, -2, hl * 0.56, 4);
+    } else if (car.id === 'ikeda') {
+      // Roof scoop behind the cockpit.
+      ctx.fillStyle = '#101018';
+      U.roundRect(ctx, -hl * 0.66, -hw * 0.44, hl * 0.36, hw * 0.88, 5);
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(-hl * 0.6, -hw * 0.3, hl * 0.24, hw * 0.6);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#05050a';
+      ctx.fillRect(-hl * 0.32, -hw * 0.46, 5, hw * 0.92);
+    } else if (car.id === 'marlow') {
+      // Big double-deck spoiler.
+      ctx.fillStyle = trim;
+      ctx.fillRect(-hl - 20, -hw * 1.18, 9, hw * 2.36);
+      ctx.fillRect(-hl - 32, -hw * 1.26, 9, hw * 2.52);
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = 0.75;
+      ctx.fillRect(-hl - 31, -hw * 1.22, 3, hw * 2.44);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#0b0b12';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-hl - 22, -hw * 0.52);
+      ctx.lineTo(-hl + 4, -hw * 0.64);
+      ctx.moveTo(-hl - 22, hw * 0.52);
+      ctx.lineTo(-hl + 4, hw * 0.64);
+      ctx.stroke();
+    } else if (car.id === 'sable') {
+      // Low-slung: flat wide deck, no wing, long side strakes.
+      ctx.fillStyle = shade(car.color, 0.8);
+      ctx.fillRect(-hl * 0.8, -hw * 0.99, hl * 0.52, hw * 0.16);
+      ctx.fillRect(-hl * 0.8, hw * 0.83, hl * 0.52, hw * 0.16);
+      ctx.fillStyle = trim;
+      ctx.globalAlpha = 0.6;
+      ctx.fillRect(-hl * 0.58, -hw * 0.2, hl * 0.44, hw * 0.4);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = 0.6;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-hl * 0.72, -hw * 0.74);
+      ctx.lineTo(hl * 0.32, -hw * 0.84);
+      ctx.moveTo(-hl * 0.72, hw * 0.74);
+      ctx.lineTo(hl * 0.32, hw * 0.84);
+      ctx.stroke();
+    } else if (car.id === 'rina') {
+      // Side fins over the rear haunches plus a small rear wing.
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = trim;
+        ctx.beginPath();
+        ctx.moveTo(hl * 0.12, side * hw * 0.92);
+        ctx.lineTo(-hl * 0.44, side * hw * 1.36);
+        ctx.lineTo(-hl * 0.68, side * hw * 0.94);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = trim;
+      ctx.fillRect(-hl - 6, -hw * 0.95, 8, hw * 1.9);
+    } else {
+      // YOU #7: bold forward arrow on the hood.
+      ctx.fillStyle = 'rgba(8, 8, 12, 0.55)';
+      ctx.beginPath();
+      ctx.moveTo(hl * 0.62, 0);
+      ctx.lineTo(hl * 0.08, -hw * 0.66);
+      ctx.lineTo(hl * 0.08, -hw * 0.26);
+      ctx.lineTo(-hl * 0.24, -hw * 0.26);
+      ctx.lineTo(-hl * 0.24, hw * 0.26);
+      ctx.lineTo(hl * 0.08, hw * 0.26);
+      ctx.lineTo(hl * 0.08, hw * 0.66);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#ffd633';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = '#ffd633';
+      ctx.beginPath();
+      ctx.moveTo(hl * 0.52, 0);
+      ctx.lineTo(hl * 0.14, -hw * 0.42);
+      ctx.lineTo(hl * 0.14, hw * 0.42);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawCar(ctx, car, G) {
-    const hl = 66, hw = 31;
+    const hl = car.id === 'quill' ? 57 : 66;
+    const hw = car.id === 'sable' ? 33 : car.id === 'quill' ? 29 : 31;
     const night = G.weather.night;
     const wet = G.weather.wet;
     ctx.save();
@@ -1197,17 +1401,8 @@ DG.Render = (function () {
     ctx.ellipse(-hl * 0.16, 0, hl * 0.2, hw * 0.4, 0, -0.7, 0.7);
     ctx.stroke();
 
-    // Spoiler.
-    ctx.fillStyle = car.trim;
-    if (car.style === 3) {
-      ctx.fillRect(-hl - 5, -hw * 1.02, 12, hw * 2.04);
-      ctx.fillStyle = car.accent;
-      ctx.globalAlpha = 0.5;
-      ctx.fillRect(-hl - 2, -hw * 0.95, 4, hw * 1.9);
-      ctx.globalAlpha = 1;
-    } else if (car.style === 2) {
-      ctx.fillRect(-hl - 8, -hw * 1.25, 8, hw * 2.5);
-    }
+    // Per-car silhouette feature.
+    drawBodyFeature(ctx, car, hl, hw);
 
     // Headlights.
     ctx.fillStyle = '#fff8d8';
@@ -1249,9 +1444,6 @@ DG.Render = (function () {
       ctx.globalCompositeOperation = 'source-over';
     }
     ctx.restore();
-
-    // Name plate above the car (screen upright).
-    drawPlate(ctx, car, G);
   }
 
   function drawPlate(ctx, car, G) {
@@ -1337,25 +1529,53 @@ DG.Render = (function () {
     ctx.restore();
   }
 
+  // Wet asphalt mirrors the car lights: a warm wash ahead of each nose and a
+  // red smear behind each tail light.
+  function drawWetReflections(ctx, G) {
+    const wet = G.weather.wet;
+    if (wet < 0.15) return;
+    for (const car of G.cars) {
+      ctx.save();
+      ctx.translate(car.x, car.y);
+      ctx.rotate(car.angle);
+      const g = ctx.createLinearGradient(40, 0, 270, 0);
+      g.addColorStop(0, `rgba(255, 236, 170, ${0.14 * wet})`);
+      g.addColorStop(0.5, `rgba(255, 226, 140, ${0.06 * wet})`);
+      g.addColorStop(1, 'rgba(255, 210, 120, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(152, 0, 128, 21, 0, 0, 7);
+      ctx.fill();
+      const r = ctx.createLinearGradient(-34, 0, -160, 0);
+      r.addColorStop(0, `rgba(255, 62, 72, ${0.24 * wet})`);
+      r.addColorStop(1, 'rgba(255, 40, 60, 0)');
+      ctx.fillStyle = r;
+      ctx.beginPath();
+      ctx.ellipse(-98, 0, 66, 12, 0, 0, 7);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   function drawHeadlights(ctx, G) {
     const night = G.weather.night;
     const wet = G.weather.wet;
-    const strength = 0.30 + night * 0.95;
+    const strength = 0.36 + night * 0.7 + wet * 0.12;
     for (const car of G.cars) {
-      const len = 250 + night * 170;
+      const len = 250 + night * 160 + wet * 40;
       ctx.save();
       ctx.translate(car.x, car.y);
       ctx.rotate(car.angle);
       for (const side of [-1, 1]) {
         const g = ctx.createLinearGradient(0, side * 14, len, side * 60);
-        g.addColorStop(0, `rgba(255, 246, 204, ${0.46 * strength})`);
-        g.addColorStop(0.45, `rgba(255, 236, 170, ${0.20 * strength})`);
+        g.addColorStop(0, `rgba(255, 246, 204, ${0.5 * strength})`);
+        g.addColorStop(0.45, `rgba(255, 236, 170, ${0.22 * strength})`);
         g.addColorStop(1, 'rgba(255, 230, 160, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.moveTo(58, side * 16);
-        ctx.lineTo(len, side * 96);
-        ctx.lineTo(len * 0.92, side * 34);
+        ctx.lineTo(len, side * 104);
+        ctx.lineTo(len * 0.92, side * 36);
         ctx.lineTo(len, side * -6 + side * 8);
         ctx.closePath();
         ctx.fill();
@@ -1413,13 +1633,26 @@ DG.Render = (function () {
 
   function drawSpray(ctx, G) {
     const spray = G.weather.spray;
+    const boost = 0.75 + G.weather.wet * 0.7;
     ctx.save();
     for (const p of spray) {
       const a = Math.max(0, p.life / p.max);
-      ctx.fillStyle = `rgba(205, 225, 245, ${a * 0.13})`;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * 0.8, 0, 7);
-      ctx.fill();
+      if (p.smoke) {
+        // Drift tyre smoke: two soft overlapping puffs so it reads as smoke.
+        ctx.fillStyle = `rgba(228, 234, 248, ${a * 0.15})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 1.4, 0, 7);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255, 255, 255, ${a * 0.07})`;
+        ctx.beginPath();
+        ctx.arc(p.x - p.size * 0.25, p.y - p.size * 0.2, p.size * 0.75, 0, 7);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = `rgba(205, 225, 245, ${a * 0.15 * boost})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.85, 0, 7);
+        ctx.fill();
+      }
     }
     ctx.restore();
   }

@@ -94,7 +94,7 @@ DG.Weather = (function () {
       p.y += p.vy * dt;
       p.vx *= 0.965;
       p.vy *= 0.965;
-      p.size += 26 * dt;
+      p.size += (p.smoke ? 42 : 26) * dt;
     }
     if (!G || !G.cars) return;
     for (const c of G.cars) {
@@ -117,23 +117,44 @@ DG.Weather = (function () {
           size: 8 + Math.random() * 14
         });
       }
+      // Drift tyre smoke when the car is sliding, dry or wet.
+      if (c.slip > 0.3 && c.speed > 150) {
+        c.smokeT = (c.smokeT || 0) + dt * (14 + c.slip * 26);
+        while (c.smokeT > 1) {
+          c.smokeT -= 1;
+          const back = c.angle + Math.PI + (Math.random() - 0.5) * 1.0;
+          const sp = 40 + Math.random() * 80;
+          w.spray.push({
+            x: c.x - Math.cos(c.angle) * 34 + (Math.random() - 0.5) * 30,
+            y: c.y - Math.sin(c.angle) * 34 + (Math.random() - 0.5) * 30,
+            vx: Math.cos(back) * sp,
+            vy: Math.sin(back) * sp,
+            life: 0.55 + Math.random() * 0.8,
+            max: 1.35,
+            size: 9 + Math.random() * 14,
+            smoke: true
+          });
+        }
+      }
     }
     if (w.spray.length > 700) w.spray.splice(0, w.spray.length - 700);
   }
 
-  function seedSpray(w, G, count) {
+  function seedSpray(w, G, count, scale) {
+    const k = scale || 1;
     for (const c of G.cars) {
       for (let i = 0; i < count; i++) {
         const back = c.angle + Math.PI + (Math.random() - 0.5) * 0.8;
-        const sp = 60 + Math.random() * 120;
+        const sp = (60 + Math.random() * 120) * (0.8 + k * 0.35);
+        const reach = 30 + Math.random() * 50 * k;
         w.spray.push({
-          x: c.x - Math.cos(c.angle) * (30 + Math.random() * 50) + (Math.random() - 0.5) * 30,
-          y: c.y - Math.sin(c.angle) * (30 + Math.random() * 50) + (Math.random() - 0.5) * 30,
+          x: c.x - Math.cos(c.angle) * reach + (Math.random() - 0.5) * 30,
+          y: c.y - Math.sin(c.angle) * reach + (Math.random() - 0.5) * 30,
           vx: Math.cos(back) * sp,
           vy: Math.sin(back) * sp,
-          life: 0.4 + Math.random() * 0.8,
-          max: 1.2,
-          size: 9 + Math.random() * 16
+          life: 0.4 + Math.random() * 0.8 * k,
+          max: 1.2 * k,
+          size: (9 + Math.random() * 16) * k
         });
       }
     }

@@ -22,6 +22,45 @@ DG.Shots = (function () {
     return [0, 0.3, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4][i] || 0;
   }
 
+  // Pre-bakes a curved skid trail behind a staged car at the hairpin.
+  function seedSkids(G, car, backLen, wobble) {
+    const T = DG.Track;
+    car.skid = [];
+    const steps = 18;
+    for (let i = steps; i >= 0; i--) {
+      const s = car.s - (backLen * i) / steps;
+      const pose = T.poseAt(s, car.branch);
+      const t = 1 - i / steps;
+      const lat = car.lat + Math.sin(t * 3.4 + car.num) * (wobble || 0) * t;
+      car.skid.push({
+        x: pose.x + pose.nx * lat,
+        y: pose.y + pose.ny * lat,
+        nx: pose.nx,
+        ny: pose.ny
+      });
+    }
+  }
+
+  // Tyre smoke puffs, staged explicitly so the drift reads without sound.
+  function seedSmoke(G, car, count, scale) {
+    const w = G.weather;
+    const k = scale || 1;
+    for (let i = 0; i < count; i++) {
+      const back = car.angle + Math.PI + (Math.random() - 0.5) * 1.1;
+      const sp = 40 + Math.random() * 90;
+      w.spray.push({
+        x: car.x - Math.cos(car.angle) * (26 + Math.random() * 60 * k) + (Math.random() - 0.5) * 40,
+        y: car.y - Math.sin(car.angle) * (26 + Math.random() * 60 * k) + (Math.random() - 0.5) * 40,
+        vx: Math.cos(back) * sp,
+        vy: Math.sin(back) * sp,
+        life: 0.6 + Math.random() * 0.9,
+        max: 1.5,
+        size: (10 + Math.random() * 16) * k,
+        smoke: true
+      });
+    }
+  }
+
   function setFields(G, order) {
     order.forEach((id, i) => {
       const c = carById(G, id);
@@ -80,12 +119,24 @@ DG.Shots = (function () {
 
     place(voss, apex + 150, -34, 318);
     place(onoda, apex + 92, 24, 320);
-    place(rina, apex + 40, 46, 322);
-    place(you, apex - 22, 4, 316);
+    place(rina, apex + 34, 44, 322);
+    place(you, apex + 6, -20, 316);
     place(quill, apex - 104, -30, 314);
     place(ikeda, apex - 188, 40, 312);
     place(marlow, apex - 272, -12, 310);
     place(sable, apex - 366, 36, 308);
+
+    // Everyone in this corner is sliding: skid marks trail back through the
+    // hairpin and tyre smoke hangs behind the rear wheels.
+    for (const c of G.cars) c.slip = 0.85;
+    seedSkids(G, voss, 400, 18);
+    seedSkids(G, onoda, 420, 16);
+    seedSkids(G, you, 440, 14);
+    seedSkids(G, rina, 430, 16);
+    seedSkids(G, quill, 400, 18);
+    seedSkids(G, ikeda, 380, 16);
+    for (const c of [voss, onoda, you, rina]) seedSmoke(G, c, 4, 0.75);
+    for (const c of [quill, ikeda]) seedSmoke(G, c, 3, 0.65);
 
     setFields(G, ['voss', 'onoda', 'rina', 'you', 'quill', 'ikeda', 'marlow', 'sable']);
     for (const c of G.cars) c.lap = 2;
@@ -96,7 +147,9 @@ DG.Shots = (function () {
     G.camera.x = 2962;
     G.camera.y = 1292;
     G.camera.zoom = 0.95;
-    DG.Weather.seedSpray(w, G, 16);
+    DG.Weather.seedSpray(w, G, 16, 1.15);
+    G.addBanner('SLIPSTREAM PASS - P4!', 'DRAFT +8%', '#5fe3ff', 9);
+    G.banner.t = 0.55;
   }
 
   function startGrid(G) {
@@ -113,6 +166,7 @@ DG.Shots = (function () {
       const c = carById(G, id);
       c.speed = 0;
       c.latV = 0;
+      c.slip = 0;
       c.nitro = id === 'you' ? 34 : 0;
       c.lap = 1;
       c.lastLap = 0;
@@ -122,12 +176,26 @@ DG.Shots = (function () {
     setFields(G, order);
     G.player.rank = 8; G.player.gap = 1.4;
 
-    G.state = 'countdown';
-    G.startState = 'countdown';
-    G.countdown = 2.0;
-    G.startLights = 2;
+    // LIGHTS OUT: the field is already rolling off the grid. Each car sits a
+    // little further down the road the closer it is to the front, with tyre
+    // smoke still hanging off the rears.
+    order.forEach((id, i) => {
+      const c = carById(G, id);
+      c.speed = 156 + (order.length - 1 - i) * 11;
+      c.throttle = 1;
+      c.brake = 0;
+      c.s = c.s + 14 + (order.length - 1 - i) * 6;
+      DG.Cars.updatePose(c);
+      seedSmoke(G, c, 5, 0.6);
+    });
+
+    G.state = 'racing';
+    G.startState = 'racing';
+    G.countdown = 0;
+    G.startLights = 0;
     G.raceTime = 0;
-    G.banner = null;
+    G.addBanner('GO!', 'LIGHTS OUT - LAP 1', '#b6ff6a', 9);
+    G.banner.t = 0.5;
 
     G.camera.x = 1320;
     G.camera.y = 1470;
@@ -229,9 +297,12 @@ DG.Shots = (function () {
     G.camera.x = 2520;
     G.camera.y = 1150;
     G.camera.zoom = 0.86;
+    // Full-wet night: heavy standing water, long spray plumes off every car.
+    w.wet = 1;
+    w.rain = 1;
     G.addBanner('THE FORK', 'SHELTERED GRIP IN THE RAIN', '#5fe3ff', 9);
     G.banner.t = 0.5;
-    DG.Weather.seedSpray(w, G, 24);
+    DG.Weather.seedSpray(w, G, 22, 2.1);
   }
 
   return { apply };

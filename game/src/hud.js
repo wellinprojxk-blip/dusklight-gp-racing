@@ -444,9 +444,16 @@ DG.HUD = (function () {
     ctx.globalAlpha = Math.min(1, fade) * (0.35 + 0.65 * k);
     ctx.translate(640, 152);
     ctx.scale(scale, scale);
-    ctx.font = `bold 50px ${FONT}`;
     ctx.textAlign = 'center';
-    const tw = ctx.measureText(b.text).width;
+    // Long callouts shrink instead of running into the corner panels.
+    let size = 50;
+    ctx.font = `bold ${size}px ${FONT}`;
+    let tw = ctx.measureText(b.text).width;
+    if (tw > 450) {
+      size = Math.round((50 * 450) / tw);
+      ctx.font = `bold ${size}px ${FONT}`;
+      tw = ctx.measureText(b.text).width;
+    }
     ctx.strokeStyle = 'rgba(8, 8, 16, 0.55)';
     ctx.lineWidth = 8;
     ctx.strokeText(b.text, 0, 0);
