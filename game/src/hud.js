@@ -442,15 +442,15 @@ DG.HUD = (function () {
     const scale = 1 + (1 - k) * 0.18;
     ctx.save();
     ctx.globalAlpha = Math.min(1, fade) * (0.35 + 0.65 * k);
-    ctx.translate(640, 152);
+    ctx.translate(640, 128);
     ctx.scale(scale, scale);
     ctx.textAlign = 'center';
     // Long callouts shrink instead of running into the corner panels.
     let size = 50;
     ctx.font = `bold ${size}px ${FONT}`;
     let tw = ctx.measureText(b.text).width;
-    if (tw > 450) {
-      size = Math.round((50 * 450) / tw);
+    if (tw > 380) {
+      size = Math.round((50 * 380) / tw);
       ctx.font = `bold ${size}px ${FONT}`;
       tw = ctx.measureText(b.text).width;
     }

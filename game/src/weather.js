@@ -99,7 +99,7 @@ DG.Weather = (function () {
     if (!G || !G.cars) return;
     for (const c of G.cars) {
       if (c.speed < 110) continue;
-      const sprayRate = w.wet * (c.speed / 480) * 60;
+      const sprayRate = w.wet * (c.speed / 480) * 60 * 0.6;
       c.sprayT = (c.sprayT || 0) + dt * sprayRate;
       while (c.sprayT > 1) {
         c.sprayT -= 1;

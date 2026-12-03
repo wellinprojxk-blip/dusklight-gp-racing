@@ -148,7 +148,7 @@ DG.Shots = (function () {
     G.camera.y = 1292;
     G.camera.zoom = 0.95;
     DG.Weather.seedSpray(w, G, 16, 1.15);
-    G.addBanner('SLIPSTREAM PASS - P4!', 'DRAFT +8%', '#5fe3ff', 9);
+    G.addBanner('SLIPSTREAM PASS - P4!', null, '#5fe3ff', 9);
     G.banner.t = 0.55;
   }
 

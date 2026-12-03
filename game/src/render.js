@@ -1075,62 +1075,66 @@ DG.Render = (function () {
   }
 
   function drawCars(ctx, G) {
-    // Bodies first, then every name plate on its own pass: a plate can never
-    // be covered by another car's body. The player is always drawn last.
+    // Every rival is drawn with its plate first, then the player's car and
+    // plate last: YOU can never be covered by another body or label.
     const player = G.player;
     for (const car of G.cars) {
-      if (car !== player) drawCar(ctx, car, G);
+      if (car === player) continue;
+      drawCar(ctx, car, G);
+      drawPlate(ctx, car, G);
     }
-    if (player) drawCar(ctx, player, G);
-    for (const car of G.cars) {
-      if (car !== player) drawPlate(ctx, car, G);
+    if (player) {
+      drawCar(ctx, player, G);
+      drawPlate(ctx, player, G);
     }
-    if (player) drawPlate(ctx, player, G);
   }
 
+  // Chunky closed-wheel racer body: blunt nose, square rear haunches. This is
+  // the base silhouette for every car; the per-car accents sit on top of it.
   function bodyShape(ctx, style, hl, hw) {
+    const nw = hw * (style === 2 ? 0.88 : style === 3 ? 0.98 : 0.94);
+    const rw = hw * (style === 3 ? 1 : 0.98);
     ctx.beginPath();
-    if (style === 2) {
-      // Formula-ish: narrow centre, long nose.
-      ctx.moveTo(hl, 0);
-      ctx.quadraticCurveTo(hl * 0.66, -hw * 0.42, hl * 0.2, -hw * 0.5);
-      ctx.lineTo(-hl * 0.3, -hw * 0.56);
-      ctx.quadraticCurveTo(-hl * 0.86, -hw * 0.62, -hl * 0.94, -hw * 0.2);
-      ctx.lineTo(-hl * 0.94, hw * 0.2);
-      ctx.quadraticCurveTo(-hl * 0.86, hw * 0.62, -hl * 0.3, hw * 0.56);
-      ctx.lineTo(hl * 0.2, hw * 0.5);
-      ctx.quadraticCurveTo(hl * 0.66, hw * 0.42, hl, 0);
-    } else if (style === 3) {
-      // Muscle: bluff nose, wide rear.
-      ctx.moveTo(hl * 0.92, -hw * 0.5);
-      ctx.quadraticCurveTo(hl, -hw * 0.2, hl, 0);
-      ctx.quadraticCurveTo(hl, hw * 0.2, hl * 0.92, hw * 0.5);
-      ctx.lineTo(-hl * 0.72, hw * 0.72);
-      ctx.quadraticCurveTo(-hl, hw * 0.7, -hl, hw * 0.4);
-      ctx.lineTo(-hl, -hw * 0.4);
-      ctx.quadraticCurveTo(-hl, -hw * 0.7, -hl * 0.72, -hw * 0.72);
-      ctx.lineTo(hl * 0.92, -hw * 0.5);
-    } else if (style === 1) {
-      // GT: full and rounded.
-      ctx.moveTo(hl * 0.96, -hw * 0.28);
-      ctx.quadraticCurveTo(hl, 0, hl * 0.96, hw * 0.28);
-      ctx.quadraticCurveTo(hl * 0.8, hw * 0.94, 0, hw);
-      ctx.quadraticCurveTo(-hl * 0.82, hw * 0.94, -hl, hw * 0.48);
-      ctx.lineTo(-hl, -hw * 0.48);
-      ctx.quadraticCurveTo(-hl * 0.82, -hw * 0.94, 0, -hw);
-      ctx.quadraticCurveTo(hl * 0.8, -hw * 0.94, hl * 0.96, -hw * 0.28);
-    } else {
-      // Wedge prototype.
-      ctx.moveTo(hl, 0);
-      ctx.quadraticCurveTo(hl * 0.45, -hw * 0.7, -hl * 0.1, -hw * 0.8);
-      ctx.lineTo(-hl * 0.8, -hw * 0.86);
-      ctx.quadraticCurveTo(-hl, -hw * 0.8, -hl, -hw * 0.4);
-      ctx.lineTo(-hl, hw * 0.4);
-      ctx.quadraticCurveTo(-hl, hw * 0.8, -hl * 0.8, hw * 0.86);
-      ctx.lineTo(-hl * 0.1, hw * 0.8);
-      ctx.quadraticCurveTo(hl * 0.45, hw * 0.7, hl, 0);
-    }
+    ctx.moveTo(hl, -nw * 0.58);
+    ctx.quadraticCurveTo(hl * 1.02, 0, hl, nw * 0.58);
+    ctx.quadraticCurveTo(hl * 0.99, nw, hl * 0.62, nw);
+    ctx.lineTo(-hl * 0.64, rw);
+    ctx.quadraticCurveTo(-hl * 0.97, rw, -hl * 0.99, rw * 0.6);
+    ctx.lineTo(-hl * 0.99, -rw * 0.6);
+    ctx.quadraticCurveTo(-hl * 0.97, -rw, -hl * 0.64, -rw);
+    ctx.lineTo(hl * 0.62, -nw);
+    ctx.quadraticCurveTo(hl * 0.99, -nw, hl, -nw * 0.58);
     ctx.closePath();
+  }
+
+  // Windscreen, roof panel and rear glass over the body: the greenhouse is
+  // what makes the top-down shape read as a car rather than a hull.
+  function drawGreenhouse(ctx, car, hl, hw) {
+    const roofY = hw * 0.56;
+    ctx.fillStyle = 'rgba(12, 17, 30, 0.94)';
+    ctx.beginPath();
+    ctx.moveTo(hl * 0.42, -hw * 0.64);
+    ctx.lineTo(-hl * 0.02, -roofY);
+    ctx.lineTo(-hl * 0.02, roofY);
+    ctx.lineTo(hl * 0.42, hw * 0.64);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = shade(car.color, 1.24);
+    U.roundRect(ctx, -hl * 0.46, -roofY, hl * 0.44, roofY * 2, 5);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(12, 17, 30, 0.94)';
+    ctx.beginPath();
+    ctx.moveTo(-hl * 0.44, -roofY * 0.94);
+    ctx.lineTo(-hl * 0.66, -hw * 0.52);
+    ctx.lineTo(-hl * 0.66, hw * 0.52);
+    ctx.lineTo(-hl * 0.44, roofY * 0.94);
+    ctx.closePath();
+    ctx.fill();
   }
 
   // Records the rear axle path while a car is sliding, so skid marks persist
@@ -1185,143 +1189,138 @@ DG.Render = (function () {
     const trim = car.trim;
     const accent = car.accent;
     if (car.id === 'voss') {
-      // Long needle nose.
+      // Longer front nose: a slim splitter ahead of the blunt base nose.
       ctx.fillStyle = shade(car.color, 1.06);
       ctx.beginPath();
-      ctx.moveTo(hl * 0.9, -hw * 0.38);
-      ctx.quadraticCurveTo(hl * 1.34, -hw * 0.17, hl * 1.54, 0);
-      ctx.quadraticCurveTo(hl * 1.34, hw * 0.17, hl * 0.9, hw * 0.38);
+      ctx.moveTo(hl * 0.94, -hw * 0.44);
+      ctx.lineTo(hl * 1.24, -hw * 0.16);
+      ctx.lineTo(hl * 1.24, hw * 0.16);
+      ctx.lineTo(hl * 0.94, hw * 0.44);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = trim;
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.strokeStyle = accent;
-      ctx.globalAlpha = 0.75;
+      ctx.globalAlpha = 0.8;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(hl * 0.96, 0);
-      ctx.lineTo(hl * 1.48, 0);
+      ctx.moveTo(hl * 0.98, 0);
+      ctx.lineTo(hl * 1.2, 0);
       ctx.stroke();
     } else if (car.id === 'onoda') {
-      // Very wide rear wing with endplates and stays.
+      // Wide rear wing with endplates and two short stays.
       ctx.fillStyle = trim;
-      ctx.fillRect(-hl - 14, -hw * 1.36, 14, hw * 2.72);
+      ctx.fillRect(-hl - 10, -hw * 1.24, 10, hw * 2.48);
       ctx.fillStyle = accent;
       ctx.globalAlpha = 0.85;
-      ctx.fillRect(-hl - 12, -hw * 1.32, 4, hw * 2.64);
+      ctx.fillRect(-hl - 8, -hw * 1.2, 3, hw * 2.4);
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#0b0b12';
-      ctx.fillRect(-hl - 14, -hw * 1.36, 14, 6);
-      ctx.fillRect(-hl - 14, hw * 1.36 - 6, 14, 6);
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 2.5;
+      ctx.fillRect(-hl - 10, -hw * 1.24, 10, 5);
+      ctx.fillRect(-hl - 10, hw * 1.24 - 5, 10, 5);
+      ctx.strokeStyle = '#0b0b12';
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(-hl - 14, -hw * 1.3);
-      ctx.lineTo(-hl * 0.62, -hw * 0.84);
-      ctx.moveTo(-hl - 14, hw * 1.3);
-      ctx.lineTo(-hl * 0.62, hw * 0.84);
+      ctx.moveTo(-hl - 10, -hw * 0.42);
+      ctx.lineTo(-hl + 4, -hw * 0.6);
+      ctx.moveTo(-hl - 10, hw * 0.42);
+      ctx.lineTo(-hl + 4, hw * 0.6);
       ctx.stroke();
     } else if (car.id === 'quill') {
-      // Compact body: a rounder roof bubble on a short deck.
-      ctx.fillStyle = shade(car.color, 1.24);
-      ctx.beginPath();
-      ctx.ellipse(-hl * 0.12, 0, hl * 0.36, hw * 0.64, 0, 0, 7);
-      ctx.fill();
-      ctx.strokeStyle = trim;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      // Compact body: the shorter base plus a stubby rear deck lip.
+      ctx.fillStyle = trim;
+      ctx.fillRect(-hl - 4, -hw * 0.8, 6, hw * 1.6);
       ctx.fillStyle = accent;
-      ctx.globalAlpha = 0.55;
-      ctx.fillRect(-hl * 0.42, -2, hl * 0.56, 4);
+      ctx.globalAlpha = 0.7;
+      ctx.fillRect(-hl * 0.28, -hw * 0.72, hl * 0.2, hw * 0.12);
+      ctx.fillRect(-hl * 0.28, hw * 0.6, hl * 0.2, hw * 0.12);
+      ctx.globalAlpha = 1;
     } else if (car.id === 'ikeda') {
-      // Roof scoop behind the cockpit.
+      // Small roof scoop sitting on the roof panel.
       ctx.fillStyle = '#101018';
-      U.roundRect(ctx, -hl * 0.66, -hw * 0.44, hl * 0.36, hw * 0.88, 5);
+      U.roundRect(ctx, -hl * 0.42, -hw * 0.3, hl * 0.26, hw * 0.6, 4);
       ctx.fill();
       ctx.strokeStyle = accent;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
       ctx.fillStyle = accent;
       ctx.globalAlpha = 0.85;
-      ctx.fillRect(-hl * 0.6, -hw * 0.3, hl * 0.24, hw * 0.6);
+      ctx.fillRect(-hl * 0.38, -hw * 0.2, hl * 0.16, hw * 0.4);
       ctx.globalAlpha = 1;
-      ctx.fillStyle = '#05050a';
-      ctx.fillRect(-hl * 0.32, -hw * 0.46, 5, hw * 0.92);
     } else if (car.id === 'marlow') {
-      // Big double-deck spoiler.
+      // Big double-deck rear spoiler.
       ctx.fillStyle = trim;
-      ctx.fillRect(-hl - 20, -hw * 1.18, 9, hw * 2.36);
-      ctx.fillRect(-hl - 32, -hw * 1.26, 9, hw * 2.52);
+      ctx.fillRect(-hl - 12, -hw * 1.08, 8, hw * 2.16);
+      ctx.fillRect(-hl - 22, -hw * 1.16, 8, hw * 2.32);
       ctx.fillStyle = accent;
       ctx.globalAlpha = 0.75;
-      ctx.fillRect(-hl - 31, -hw * 1.22, 3, hw * 2.44);
+      ctx.fillRect(-hl - 21, -hw * 1.12, 3, hw * 2.24);
       ctx.globalAlpha = 1;
       ctx.strokeStyle = '#0b0b12';
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(-hl - 22, -hw * 0.52);
-      ctx.lineTo(-hl + 4, -hw * 0.64);
-      ctx.moveTo(-hl - 22, hw * 0.52);
-      ctx.lineTo(-hl + 4, hw * 0.64);
+      ctx.moveTo(-hl - 14, -hw * 0.5);
+      ctx.lineTo(-hl + 4, -hw * 0.62);
+      ctx.moveTo(-hl - 14, hw * 0.5);
+      ctx.lineTo(-hl + 4, hw * 0.62);
       ctx.stroke();
     } else if (car.id === 'sable') {
-      // Low-slung: flat wide deck, no wing, long side strakes.
-      ctx.fillStyle = shade(car.color, 0.8);
-      ctx.fillRect(-hl * 0.8, -hw * 0.99, hl * 0.52, hw * 0.16);
-      ctx.fillRect(-hl * 0.8, hw * 0.83, hl * 0.52, hw * 0.16);
-      ctx.fillStyle = trim;
-      ctx.globalAlpha = 0.6;
-      ctx.fillRect(-hl * 0.58, -hw * 0.2, hl * 0.44, hw * 0.4);
-      ctx.globalAlpha = 1;
+      // Lower, flatter body: wide dark side skirts and a long rear deck.
+      ctx.fillStyle = 'rgba(10, 12, 20, 0.45)';
+      ctx.fillRect(-hl * 0.86, -hw * 0.99, hl * 1.16, hw * 0.13);
+      ctx.fillRect(-hl * 0.86, hw * 0.86, hl * 1.16, hw * 0.13);
+      ctx.fillStyle = shade(car.color, 0.82);
+      ctx.fillRect(-hl * 0.72, -hw * 0.62, hl * 0.36, hw * 1.24);
       ctx.strokeStyle = accent;
-      ctx.globalAlpha = 0.6;
+      ctx.globalAlpha = 0.55;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(-hl * 0.72, -hw * 0.74);
-      ctx.lineTo(hl * 0.32, -hw * 0.84);
-      ctx.moveTo(-hl * 0.72, hw * 0.74);
-      ctx.lineTo(hl * 0.32, hw * 0.84);
+      ctx.moveTo(-hl * 0.7, -hw * 0.72);
+      ctx.lineTo(hl * 0.34, -hw * 0.82);
+      ctx.moveTo(-hl * 0.7, hw * 0.72);
+      ctx.lineTo(hl * 0.34, hw * 0.82);
       ctx.stroke();
+      ctx.globalAlpha = 1;
     } else if (car.id === 'rina') {
-      // Side fins over the rear haunches plus a small rear wing.
+      // Small side fins over the rear haunches.
       for (const side of [-1, 1]) {
         ctx.fillStyle = trim;
         ctx.beginPath();
-        ctx.moveTo(hl * 0.12, side * hw * 0.92);
-        ctx.lineTo(-hl * 0.44, side * hw * 1.36);
-        ctx.lineTo(-hl * 0.68, side * hw * 0.94);
+        ctx.moveTo(hl * 0.02, side * hw * 0.94);
+        ctx.lineTo(-hl * 0.36, side * hw * 1.16);
+        ctx.lineTo(-hl * 0.52, side * hw * 0.92);
         ctx.closePath();
         ctx.fill();
         ctx.strokeStyle = accent;
         ctx.globalAlpha = 0.85;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.8;
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
       ctx.fillStyle = trim;
-      ctx.fillRect(-hl - 6, -hw * 0.95, 8, hw * 1.9);
+      ctx.fillRect(-hl - 4, -hw * 0.9, 6, hw * 1.8);
     } else {
-      // YOU #7: bold forward arrow on the hood.
-      ctx.fillStyle = 'rgba(8, 8, 12, 0.55)';
+      // YOU #7: a compact forward arrow on the hood.
+      ctx.fillStyle = 'rgba(8, 8, 12, 0.6)';
       ctx.beginPath();
-      ctx.moveTo(hl * 0.62, 0);
-      ctx.lineTo(hl * 0.08, -hw * 0.66);
-      ctx.lineTo(hl * 0.08, -hw * 0.26);
-      ctx.lineTo(-hl * 0.24, -hw * 0.26);
-      ctx.lineTo(-hl * 0.24, hw * 0.26);
-      ctx.lineTo(hl * 0.08, hw * 0.26);
-      ctx.lineTo(hl * 0.08, hw * 0.66);
+      ctx.moveTo(hl * 0.74, 0);
+      ctx.lineTo(hl * 0.36, -hw * 0.52);
+      ctx.lineTo(hl * 0.36, -hw * 0.2);
+      ctx.lineTo(hl * 0.16, -hw * 0.2);
+      ctx.lineTo(hl * 0.16, hw * 0.2);
+      ctx.lineTo(hl * 0.36, hw * 0.2);
+      ctx.lineTo(hl * 0.36, hw * 0.52);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = '#ffd633';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2;
       ctx.stroke();
       ctx.fillStyle = '#ffd633';
       ctx.beginPath();
-      ctx.moveTo(hl * 0.52, 0);
-      ctx.lineTo(hl * 0.14, -hw * 0.42);
-      ctx.lineTo(hl * 0.14, hw * 0.42);
+      ctx.moveTo(hl * 0.64, 0);
+      ctx.lineTo(hl * 0.4, -hw * 0.3);
+      ctx.lineTo(hl * 0.4, hw * 0.3);
       ctx.closePath();
       ctx.fill();
     }
