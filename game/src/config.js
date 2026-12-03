@@ -35,6 +35,20 @@ DG.CFG = {
 
   SECTORS: ['01 SEASIDE', '02 TUNNEL', '03 THE HOOK', '04 MARINA BRIDGE'],
 
+  // THE FORK: after THE HOOK the track splits. Branch 0 = MARINA BRIDGE
+  // (longer, wider, faster in the dry, but exposed to rain and wind).
+  // Branch 1 = TUNNEL CUT (shorter, narrower, sheltered from the rain).
+  // Lap 1 dry the bridge wins; Lap 3 full wet the tunnel wins.
+  FORK: {
+    WIDTH: 138,          // tunnel road width (vs TRACK_WIDTH 202 on the bridge)
+    SHELTER_GRIP: 0.88,  // tunnel grip floor in the wet (sheltered from rain)
+    TUNNEL_TOP: 0.96,    // tunnel top-speed factor (narrower, twistier)
+    BRIDGE_WET_DRAG: 0.12, // bridge top-speed loss at full wet (exposed storm)
+    TUNNEL_LAT: 46,      // tunnel lateral limit (narrower walls)
+    AI_TUNNEL_WET: 0.72, // AI chance to take the tunnel when wet
+    AI_TUNNEL_DRY: 0.25  // AI chance to take the tunnel when dry
+  },
+
   COLORS: {
     ink: '#060814',
     panel: 'rgba(9, 12, 28, 0.78)',

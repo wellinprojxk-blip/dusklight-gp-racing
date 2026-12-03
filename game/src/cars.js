@@ -52,20 +52,61 @@ DG.Cars = (function () {
       perfectBrake: false,
       inBrakeZone: false,
       crossed: false,
-      launchT: 0
+      launchT: 0,
+      branch: 0,        // 0 = MARINA BRIDGE, 1 = TUNNEL CUT (THE FORK)
+      branchChosen: false,
+      branchAnnounced: false
     };
   }
 
   function topSpeed(car, G) {
-    const grip = G.weather.grip;
+    const grip = DG.Track.branchGrip(car.branch, G.weather.grip);
     let v = 560 * car.skill * (0.945 + 0.055 * grip);
+    if (car.branch === 1) v *= CFG.FORK.TUNNEL_TOP;
+    else if (G.weather.wet > 0.05) v *= (1 - CFG.FORK.BRIDGE_WET_DRAG * G.weather.wet);
     if (car.draft) v *= CFG.DRAFT_BOOST;
     if (car.boostT > 0) v *= CFG.NITRO_BOOST;
     return v;
   }
 
+  // THE FORK: pick a branch as the car approaches the split. The player
+  // picks by position (left = tunnel, right = bridge); the AI picks by
+  // weather and personality. The choice resets each lap after the rejoin.
+  function updateBranch(car, G) {
+    const T = DG.Track;
+    const L = T.length;
+    let v = car.s % L;
+    if (v < 0) v += L;
+    if (v > T.fork.rejoinS + 120 || v < T.fork.forkS - 600) {
+      car.branchChosen = false;
+      car.branchAnnounced = false;
+      if (v > T.fork.rejoinS + 120) car.branch = 0;
+      return;
+    }
+    if (car.isPlayer && !car.branchAnnounced && v > T.fork.forkS - 520) {
+      car.branchAnnounced = true;
+      G.addBanner('THE FORK', 'LEFT: TUNNEL CUT - RIGHT: MARINA BRIDGE', '#5fe3ff', 2.6);
+    }
+    if (car.branchChosen) return;
+    if (v < T.fork.forkS - 320 || v > T.fork.forkS + 40) return;
+    car.branchChosen = true;
+    if (car.isPlayer) {
+      if (car.lat < -12) car.branch = 1;
+      else if (car.lat > 12) car.branch = 0;
+      else car.branch = G.weather.wet > 0.5 ? 1 : 0;
+    } else {
+      const pTunnel = G.weather.wet > 0.5 ? CFG.FORK.AI_TUNNEL_WET : CFG.FORK.AI_TUNNEL_DRY;
+      const adj = (car.agg - 0.7) * 0.35; // aggressive cars gamble on the bridge
+      car.branch = Math.random() < (pTunnel - adj) ? 1 : 0;
+    }
+  }
+
+  function maxLatFor(car) {
+    return car.branch === 1 ? CFG.FORK.TUNNEL_LAT : MAX_LAT;
+  }
+
   function updatePose(car) {
-    const p = DG.Track.poseAt(car.s);
+    const p = DG.Track.poseAt(car.s, car.branch);
     car.pose = p;
     car.x = p.x + p.nx * car.lat;
     car.y = p.y + p.ny * car.lat;
@@ -76,9 +117,10 @@ DG.Cars = (function () {
   }
 
   function wallContact(car, G) {
-    if (Math.abs(car.lat) > MAX_LAT) {
+    const lim = maxLatFor(car);
+    if (Math.abs(car.lat) > lim) {
       const side = Math.sign(car.lat);
-      car.lat = side * MAX_LAT;
+      car.lat = side * lim;
       if (car.latV * side > 0) car.latV = -car.latV * 0.25;
       car.speed *= 0.988;
       car.wallT = 0.16;
@@ -95,8 +137,8 @@ DG.Cars = (function () {
   }
 
   function cornerCheck(car, G, dt) {
-    const grip = G.weather.grip;
-    const limit = DG.Track.cornerLimit(car.s, grip, 300);
+    const grip = DG.Track.branchGrip(car.branch, G.weather.grip);
+    const limit = DG.Track.cornerLimit(car.s, grip, 300, car.branch);
     if (car.speed > limit) {
       const over = car.speed - limit;
       car.speed -= over * 2.4 * dt;
@@ -113,10 +155,11 @@ DG.Cars = (function () {
   }
 
   function physicsCommon(car, G, dt) {
+    updateBranch(car, G);
     if (car.boostT > 0) car.boostT = Math.max(0, car.boostT - dt);
     car.wallT = Math.max(0, car.wallT - dt);
 
-    const limit = DG.Track.cornerLimit(car.s, G.weather.grip, 300);
+    const limit = DG.Track.cornerLimit(car.s, DG.Track.branchGrip(car.branch, G.weather.grip), 300, car.branch);
     const ts = topSpeed(car, G);
     if (car.throttle > 0) {
       const target = Math.min(ts, car.boostT > 0 ? ts : ts);
@@ -139,7 +182,8 @@ DG.Cars = (function () {
 
     physicsSlipShift(car, G, dt);
     wallContact(car, G);
-    car.lat = U.clamp(car.lat, -MAX_LAT - 26, MAX_LAT + 26);
+    const latLim = maxLatFor(car);
+    car.lat = U.clamp(car.lat, -latLim - 26, latLim + 26);
     cornerCheck(car, G, dt);
     car.s += car.speed * dt;
     updatePose(car);
@@ -192,8 +236,8 @@ DG.Cars = (function () {
   function updateAI(car, G, dt) {
     const L = DG.Track.length;
     const look = 160 + car.speed * 0.72;
-    const kAhead = DG.Track.curvatureAhead(car.s + 20, look);
-    const limit = DG.Track.cornerLimit(car.s, G.weather.grip, look);
+    const kAhead = DG.Track.curvatureAhead(car.s + 20, look, car.branch);
+    const limit = DG.Track.cornerLimit(car.s, DG.Track.branchGrip(car.branch, G.weather.grip), look, car.branch);
     const band = G.player ? U.clamp(1 + (G.player.prog - car.prog) / 8000, 0.965, 1.035) : 1;
     let target = Math.min(topSpeed(car, G) * band * 0.985, limit * (0.975 + car.agg * 0.02));
     if (car.boostT > 0) target *= 1.2;
@@ -201,10 +245,11 @@ DG.Cars = (function () {
     if (G.startState === 'countdown' || G.startState === 'grid') target = 0;
 
     // Racing line: hug the inside of the corner ahead.
+    const latLim = maxLatFor(car);
     let targetLat = 0;
     if (kAhead > 0.00035) {
-      const kSign = signedCurvAhead(car.s + 20, look);
-      targetLat = Math.sign(kSign) * (MAX_LAT * 0.7);
+      const kSign = signedCurvAhead(car.s + 20, look, car.branch);
+      targetLat = Math.sign(kSign) * (latLim * 0.7);
     } else {
       targetLat = Math.sin(car.s * 0.0011 + car.num) * 20;
     }
@@ -218,7 +263,7 @@ DG.Cars = (function () {
         targetLat += (car.lat >= o.lat ? 1 : -1) * 52;
       }
     }
-    targetLat = U.clamp(targetLat, -MAX_LAT + 8, MAX_LAT - 8);
+    targetLat = U.clamp(targetLat, -latLim + 8, latLim - 8);
 
     const diff = targetLat - car.lat;
     car.steer = U.clamp(diff * 0.055 - car.latV * 0.012, -1, 1);
@@ -252,10 +297,23 @@ DG.Cars = (function () {
     }
   }
 
-  function signedCurvAhead(s, distance) {
+  function signedCurvAhead(s, distance, branch) {
     // Curvature sign at the strongest corner point ahead.
     let best = 0, bestK = 0;
     const steps = Math.max(2, Math.min(70, Math.round(distance / DG.Track.STEP)));
+    if (branch === 1 && DG.Track.tunnelPoints.length) {
+      const T = DG.Track;
+      const span = Math.max(1, T.fork.rejoinS - T.fork.forkS);
+      let v = s % T.length;
+      if (v < 0) v += T.length;
+      const i0 = Math.max(0, Math.floor(((v - T.fork.forkS) / span) * T.tunnelPoints.length));
+      for (let i = 0; i < steps; i++) {
+        const idx = Math.min(T.tunnelPoints.length - 1, i0 + i);
+        const p = T.tunnelPoints[idx];
+        if (Math.abs(p.k) > bestK) { bestK = Math.abs(p.k); best = p.k; }
+      }
+      return best;
+    }
     for (let i = 0; i < steps; i++) {
       const idx = Math.floor(((s + i * DG.Track.STEP) % DG.Track.length) / DG.Track.STEP);
       const p = DG.Track.points[idx];

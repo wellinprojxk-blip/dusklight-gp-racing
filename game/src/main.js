@@ -202,6 +202,7 @@
 
   function progressCar(c, prevS) {
     const L = DG.Track.length;
+    c.prog = c.s; // total distance: drafting and AI rubber-banding read this
     const before = Math.floor(prevS / L);
     const after = Math.floor(c.s / L);
     if (after > before) {

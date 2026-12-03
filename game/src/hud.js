@@ -208,6 +208,41 @@ DG.HUD = (function () {
       ctx.globalAlpha = 1;
     }
 
+    // THE FORK: the tunnel branch as a second line, so the split reads.
+    const tp = DG.Track.tunnelPoints;
+    if (tp.length) {
+      ctx.strokeStyle = 'rgba(58, 62, 82, 0.9)';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let i = 0; i < tp.length; i += 3) {
+        const q = tp[i];
+        if (i === 0) ctx.moveTo(mx(q.x), my(q.y));
+        else ctx.lineTo(mx(q.x), my(q.y));
+      }
+      ctx.stroke();
+      ctx.strokeStyle = '#ffb347';
+      ctx.globalAlpha = 0.8;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      for (let i = 0; i < tp.length; i += 3) {
+        const q = tp[i];
+        if (i === 0) ctx.moveTo(mx(q.x), my(q.y));
+        else ctx.lineTo(mx(q.x), my(q.y));
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+      // Fork dot where the two branches split.
+      const fp2 = DG.Track.poseAt(DG.Track.fork.forkS);
+      ctx.fillStyle = '#ffd633';
+      ctx.beginPath();
+      ctx.arc(mx(fp2.x), my(fp2.y), 3.5, 0, 7);
+      ctx.fill();
+      txt(ctx, 'FORK', mx(fp2.x) + 7, my(fp2.y) - 5, 8, 'rgba(255,255,255,0.8)');
+    }
+
     // Finish marker.
     const fp = DG.Track.poseAt(0);
     ctx.save();

@@ -7,12 +7,14 @@ DG.Shots = (function () {
     return G.cars.find((c) => c.id === id);
   }
 
-  function place(car, s, lat, speed) {
+  function place(car, s, lat, speed, branch) {
     car.s = s;
     car.lat = lat;
     car.speed = speed || 0;
     car.latV = 0;
     car.steer = 0;
+    car.branch = branch || 0;
+    car.branchChosen = true;
     DG.Cars.updatePose(car);
   }
 
@@ -47,7 +49,7 @@ DG.Shots = (function () {
 
     if (name === 'start') return startGrid(G);
     if (name === 'finish') return finishLine(G);
-    if (name === 'night') return nightBridge(G);
+    if (name === 'night') return nightFork(G);
     return coverHook(G);
   }
 
@@ -183,7 +185,7 @@ DG.Shots = (function () {
     DG.Weather.seedSpray(w, G, 20);
   }
 
-  function nightBridge(G) {
+  function nightFork(G) {
     const T = DG.Track;
     DG.Weather.setPhase(G.weather, 2, true);
     const w = G.weather;
@@ -192,7 +194,7 @@ DG.Shots = (function () {
     w.wet = 1;
     w.vis = 1;
 
-    const bridgeS = T.sectors[3].start + 220;
+    const F = T.fork.forkS;
     const you = G.player;
     const onoda = carById(G, 'onoda');
     const quill = carById(G, 'quill');
@@ -202,29 +204,33 @@ DG.Shots = (function () {
     const sable = carById(G, 'sable');
     const ikeda = carById(G, 'ikeda');
 
-    place(you, bridgeS, -12, 262);
-    place(quill, bridgeS + 118, 36, 258);
-    place(onoda, bridgeS - 96, 40, 260);
-    place(voss, bridgeS - 178, -38, 255);
-    place(rina, bridgeS - 262, 8, 252);
-    place(marlow, bridgeS - 356, -30, 248);
-    place(sable, bridgeS - 452, 34, 246);
-    place(ikeda, bridgeS - 548, -8, 244);
+    // The field splits: bridge cars stay high on the marina straight,
+    // tunnel cars dive into the cut. YOU takes the tunnel in the wet.
+    place(quill, F + 480, 36, 258, 0);
+    place(you, F + 300, -18, 262, 1);
+    place(voss, F + 420, 20, 255, 1);
+    place(onoda, F + 120, 40, 260, 0);
+    place(rina, F + 220, -24, 252, 1);
+    place(marlow, F + 40, -38, 248, 0);
+    place(sable, F - 80, 34, 246, 1);
+    place(ikeda, F - 200, -8, 244, 0);
 
     you.nitro = 62;
     you.lastLap = 40.44;
     you.bestLap = 38.61;
     you.lapStart = 2 * 60 + 12.4;
 
-    setFields(G, ['quill', 'you', 'onoda', 'voss', 'rina', 'marlow', 'sable', 'ikeda']);
+    setFields(G, ['quill', 'you', 'voss', 'onoda', 'rina', 'marlow', 'sable', 'ikeda']);
     for (const c of G.cars) c.lap = 3;
     you.rank = 2; you.gap = 0.3;
     quill.rank = 1; quill.gap = 0;
 
     G.raceTime = 138.66;
-    G.camera.x = 2438;
-    G.camera.y = 1092;
-    G.camera.zoom = 0.95;
+    G.camera.x = 2520;
+    G.camera.y = 1150;
+    G.camera.zoom = 0.86;
+    G.addBanner('THE FORK', 'SHELTERED GRIP IN THE RAIN', '#5fe3ff', 9);
+    G.banner.t = 0.5;
     DG.Weather.seedSpray(w, G, 24);
   }
 

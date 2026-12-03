@@ -523,6 +523,7 @@ DG.Render = (function () {
     drawGantry(c);
     drawTunnelWalls(c);
     drawBridge(c);
+    drawForkTunnel(c);
     drawBarriers(c);
     drawSectorBoards(c);
     drawBrakeBoard(c);
@@ -530,6 +531,74 @@ DG.Render = (function () {
     drawLampPosts(c);
     drawPier(c);
     drawBillboards(c);
+  }
+
+  function pathOfTunnelPoints(c) {
+    const tp = T.tunnelPoints;
+    c.beginPath();
+    for (let i = 0; i < tp.length; i++) {
+      const q = tp[i];
+      if (i === 0) c.moveTo(q.x, q.y);
+      else c.lineTo(q.x, q.y);
+    }
+  }
+
+  // THE FORK: the tunnel branch road, a darker walled cut through the
+  // headland south of the marina bridge. No roof: the cars stay visible.
+  function drawForkTunnel(c) {
+    const TW = CFG.FORK.WIDTH;
+    const tp = T.tunnelPoints;
+    if (!tp.length) return;
+    // Shoulder.
+    pathOfTunnelPoints(c);
+    c.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+    c.lineWidth = TW + 30;
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+    c.save();
+    c.translate(6, 9);
+    c.stroke();
+    c.restore();
+    // Dark rock walls on both edges (the cut).
+    pathOfTunnelPoints(c);
+    c.strokeStyle = '#171a26';
+    c.lineWidth = TW + 18;
+    c.stroke();
+    // Asphalt, slightly lighter than the open road so the cut reads at night.
+    pathOfTunnelPoints(c);
+    c.strokeStyle = '#2b2b38';
+    c.lineWidth = TW;
+    c.stroke();
+    // Edge lines.
+    pathOfTunnelPoints(c);
+    c.strokeStyle = 'rgba(240, 236, 220, 0.75)';
+    c.lineWidth = TW - 12;
+    c.stroke();
+    pathOfTunnelPoints(c);
+    c.strokeStyle = '#2b2b38';
+    c.lineWidth = TW - 20;
+    c.stroke();
+    // Centre dashes.
+    c.save();
+    c.setLineDash([22, 30]);
+    pathOfTunnelPoints(c);
+    c.strokeStyle = 'rgba(255, 236, 176, 0.5)';
+    c.lineWidth = 4;
+    c.stroke();
+    c.restore();
+    // Portal frames where the cut opens at the fork and the rejoin.
+    for (const s of [T.fork.forkS, T.fork.rejoinS]) {
+      const pose = T.poseAt(s);
+      c.save();
+      c.translate(pose.x, pose.y);
+      c.rotate(pose.angle);
+      c.fillStyle = '#3a3f52';
+      c.fillRect(-8, -TW / 2 - 14, 16, TW + 28);
+      c.fillStyle = '#ffd479';
+      c.fillRect(-8, -TW / 2 - 14, 16, 5);
+      c.fillRect(-8, TW / 2 + 9, 16, 5);
+      c.restore();
+    }
   }
 
   function neonBillboard(c, x, y, w, h, title, sub, color, tilt) {
